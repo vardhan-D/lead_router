@@ -8,7 +8,7 @@ from google import genai
 
 from prompts import (
     LEAD_EXTRACTION_PROMPT,
-    LEAD_SUMMARY_PROMPT,
+    LEAD_SUMMARIZATION_PROMPT,
 )
 
 load_dotenv()
@@ -20,11 +20,11 @@ client = genai.Client(
 MODEL = "gemini-2.5-flash"
 
 
-def ask_gemini(prompt: str):
+def ask_gemini(prompt: str) -> str:
 
     response = client.models.generate_content(
         model=MODEL,
-        contents=prompt
+        contents=prompt,
     )
 
     return response.text.strip()
@@ -33,9 +33,10 @@ def ask_gemini(prompt: str):
 def extract_lead(lead):
 
     prompt = LEAD_EXTRACTION_PROMPT.format(
-        lead=json.dumps(
+        lead_json=json.dumps(
             lead,
-            indent=2
+            indent=2,
+            ensure_ascii=False,
         )
     )
 
@@ -46,10 +47,11 @@ def extract_lead(lead):
 
 def summarize_lead(extracted):
 
-    prompt = LEAD_SUMMARY_PROMPT.format(
-        lead=json.dumps(
+    prompt = LEAD_SUMMARIZATION_PROMPT.format(
+        lead_json=json.dumps(
             extracted,
-            indent=2
+            indent=2,
+            ensure_ascii=False,
         )
     )
 
