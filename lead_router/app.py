@@ -56,6 +56,10 @@ app = Flask(__name__)
 
 CORS(app)
 
+@app.get("/")
+def home():
+    return "HELLO FROM MY APP"
+
 @app.get("/health")
 def health_check():
     return jsonify({"status": "ok"})
