@@ -17,7 +17,7 @@ client = genai.Client(
     api_key=os.getenv("GEMINI_API_KEY")
 )
 
-MODEL = "gemini-2.5-flash-lite"
+MODEL = "gemini-2.0-flash"
 
 def ask_gemini(prompt: str) -> str:
 
