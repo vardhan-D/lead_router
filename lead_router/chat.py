@@ -1,89 +1,59 @@
 from __future__ import annotations
 
-import json
+from google import genai
+from dotenv import load_dotenv
 import os
+import json
 import sqlite3
-import urllib.request
 from pathlib import Path
 
-DATABASE_PATH = Path(
-    os.environ.get(
-        "LEADS_DATABASE",
-        Path(__file__).with_name("leads.db")
-    )
+load_dotenv()
+
+client = genai.Client(
+    api_key=os.getenv("GEMINI_API_KEY")
 )
 
+DATABASE_PATH = Path("leads.db")
 
-def get_lead_context(lead_id: int):
+
+def get_lead_context(lead_id):
 
     with sqlite3.connect(DATABASE_PATH) as conn:
 
         conn.row_factory = sqlite3.Row
 
         row = conn.execute(
-            """
-            SELECT *
-            FROM leads
-            WHERE id=?
-            """,
+            "SELECT * FROM leads WHERE id=?",
             (lead_id,)
         ).fetchone()
-
-    if row is None:
-        raise RuntimeError("Lead not found")
 
     return dict(row)
 
 
-def ask_ai(lead_id: int, question: str):
+def ask_ai(lead_id, question):
 
     lead = get_lead_context(lead_id)
-
-    raw_lead = json.loads(lead["raw_lead"])
-    extracted = json.loads(lead["extracted_lead"])
 
     prompt = f"""
 You are an expert sales assistant.
 
-Answer ONLY using the information below.
+Lead:
 
-Raw Lead:
-{json.dumps(raw_lead, indent=2)}
-
-Extracted Information:
-{json.dumps(extracted, indent=2)}
-
-Lead Summary:
-{lead["summary"]}
+{json.dumps(lead, indent=2)}
 
 Question:
+
 {question}
 
-Rules:
-- Answer naturally.
-- Do not repeat the whole summary unless the user explicitly asks.
-- If asked for budget, answer only the budget.
-- If asked for email, answer only the email.
-- If asked for service, answer only the service.
-- If asked something not present, say "I don't know."
+Answer only using the lead.
+If you don't know, say so.
 
-Keep answers under 80 words.
+Keep the answer under 150 words.
 """
 
-    payload = {
-        "model": "llama3.2",
-        "prompt": prompt,
-        "stream": False
-    }
-
-    req = urllib.request.Request(
-        "http://localhost:11434/api/generate",
-        data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"},
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=prompt
     )
 
-    response = urllib.request.urlopen(req)
-
-    data = json.loads(response.read())
-
-    return data["response"].strip()
+    return response.text.strip()

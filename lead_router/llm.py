@@ -1,85 +1,56 @@
-"""Llama client."""
-
 from __future__ import annotations
 
 import json
 import os
-import urllib.request
-import urllib.error
+
+from dotenv import load_dotenv
+from google import genai
 
 from prompts import (
     LEAD_EXTRACTION_PROMPT,
-    LEAD_SUMMARIZATION_PROMPT,
+    LEAD_SUMMARY_PROMPT,
 )
 
+load_dotenv()
 
-BASE_URL = os.environ.get(
-    "LLAMA_URL",
-    "http://localhost:11434"
-).rstrip("/")
-
-MODEL = os.environ.get(
-    "LLAMA_MODEL",
-    "llama3.2"
+client = genai.Client(
+    api_key=os.getenv("GEMINI_API_KEY")
 )
 
+MODEL = "gemini-2.5-flash"
 
-def _call_llama(prompt: str, format_json: bool = False):
 
-    payload = {
-        "model": MODEL,
-        "prompt": prompt,
-        "stream": False,
-    }
+def ask_gemini(prompt: str):
 
-    if format_json:
-        payload["format"] = "json"
-
-    request = urllib.request.Request(
-        f"{BASE_URL}/api/generate",
-        data=json.dumps(payload).encode(),
-        headers={
-            "Content-Type": "application/json"
-        },
-        method="POST"
+    response = client.models.generate_content(
+        model=MODEL,
+        contents=prompt
     )
 
-    with urllib.request.urlopen(request) as response:
-        body = json.loads(
-            response.read().decode()
-        )
-
-    return body["response"]
+    return response.text.strip()
 
 
 def extract_lead(lead):
 
     prompt = LEAD_EXTRACTION_PROMPT.format(
-        lead_json=json.dumps(
+        lead=json.dumps(
             lead,
-            indent=2,
-            ensure_ascii=False
+            indent=2
         )
     )
 
-    response = _call_llama(
-        prompt,
-        format_json=True
-    )
+    text = ask_gemini(prompt)
 
-    return json.loads(response)
+    return json.loads(text)
 
 
 def summarize_lead(extracted):
 
-    prompt = LEAD_SUMMARIZATION_PROMPT.format(
-        lead_json=json.dumps(
+    prompt = LEAD_SUMMARY_PROMPT.format(
+        lead=json.dumps(
             extracted,
-            indent=2,
-            ensure_ascii=False
+            indent=2
         )
     )
 
-    response = _call_llama(prompt)
-
-    return response.strip()
+    return ask_gemini(prompt)
